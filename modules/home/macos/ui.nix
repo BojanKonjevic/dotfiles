@@ -1,4 +1,5 @@
 {
+  config,
   pkgs,
   lib,
   ...
@@ -178,14 +179,11 @@
     - (void)launchWithFile:(NSString *)file {
       NSTask *task = [[NSTask alloc] init];
       task.launchPath = @"/usr/bin/open";
-      NSString *shellCmd;
-      if (file) {
-        shellCmd = [NSString stringWithFormat:@"exec nvim \"%@\"", file];
-      } else {
-        shellCmd = @"exec nvim";
-      }
-      task.arguments = @[@"-n", @"-a", @"Ghostty", @"--args",
-        @"-e", @"/bin/zsh", @"-c", shellCmd];
+      NSMutableArray<NSString *> *arguments = [@[@"-n", @"-a", @"Ghostty", @"--args",
+        @"-e", @"${lib.getExe config.programs.nixvim.build.package}"] mutableCopy];
+      if (file)
+        [arguments addObject:file];
+      task.arguments = arguments;
       [task launch];
       [task waitUntilExit];
     }

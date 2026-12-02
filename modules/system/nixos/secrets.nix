@@ -22,16 +22,6 @@
       owner = userConfig.username;
       mode = "0400";
     };
-    tailscale = {
-      file = "${self}/secrets/tailscale.age";
-      owner = "root";
-      mode = "0400";
-    };
-    ttyd = {
-      file = "${self}/secrets/ttyd.age";
-      owner = userConfig.username;
-      mode = "0400";
-    };
   };
   age.identityPaths = ["/persist/etc/ssh/ssh_host_ed25519_key"];
 }

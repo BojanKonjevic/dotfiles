@@ -1,37 +1,8 @@
 {
   pkgs,
   userConfig,
-  lib,
   ...
 }: let
-  spotlightPlist = pkgs.writeText "spotlight-plist" ''
-    <?xml version="1.0" encoding="UTF-8"?>
-    <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-    <plist version="1.0">
-    <dict>
-      <key>AppleSymbolicHotKeys</key>
-      <dict>
-        <key>64</key>
-        <dict>
-          <key>enabled</key>
-          <false/>
-          <key>value</key>
-          <dict>
-            <key>type</key>
-            <string>standard</string>
-            <key>parameters</key>
-            <array>
-              <integer>32</integer>
-              <integer>49</integer>
-              <integer>1048576</integer>
-            </array>
-          </dict>
-        </dict>
-      </dict>
-    </dict>
-    </plist>
-  '';
-
   raycastPrefsPlist = pkgs.writeText "raycast-prefs.plist" ''
     <?xml version="1.0" encoding="UTF-8"?>
     <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -47,13 +18,29 @@
 in {
   homebrew.casks = ["raycast"];
 
-  home-manager.users.${userConfig.username}.home.activation = {
-    disableSpotlightHotkey = ''
-      target="$HOME/Library/Preferences/com.apple.symbolichotkeys.plist"
-      /usr/libexec/PlistBuddy -c "Merge ${spotlightPlist}" "$target" 2>/dev/null || true
+  home-manager.users.${userConfig.username} = {lib, ...}: {
+    home.activation.disableSpotlightHotkey = lib.hm.dag.entryAfter ["writeBoundary"] ''
+      if [[ -z "''${DRY_RUN:-}" ]]; then
+        (
+          domain=com.apple.symbolichotkeys
+          prefs=$(/usr/bin/mktemp)
+          trap '/bin/rm -f "$prefs"' EXIT
+          if ! /usr/bin/defaults export "$domain" - > "$prefs" 2>/dev/null; then
+            /usr/bin/plutil -create xml1 "$prefs"
+          fi
+
+          enabled=:AppleSymbolicHotKeys:64:enabled
+          if [[ "$(/usr/libexec/PlistBuddy -c "Print $enabled" "$prefs" 2>/dev/null)" != false ]]; then
+            /usr/libexec/PlistBuddy -c "Set $enabled false" "$prefs" 2>/dev/null ||
+              /usr/libexec/PlistBuddy -c "Add $enabled bool false" "$prefs"
+            hotkeys=$(/usr/bin/plutil -extract AppleSymbolicHotKeys xml1 -o - "$prefs")
+            /usr/bin/defaults write "$domain" AppleSymbolicHotKeys "$hotkeys"
+          fi
+        )
+      fi
     '';
 
-    raycastPrefs = ''
+    home.activation.raycastPrefs = ''
       target="$HOME/Library/Preferences/com.raycast.macos.plist"
       /usr/bin/defaults import com.raycast.macos "${raycastPrefsPlist}"
     '';

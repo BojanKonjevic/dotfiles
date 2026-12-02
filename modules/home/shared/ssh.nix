@@ -1,8 +1,4 @@
 {pkgs, ...}: {
-  home.packages = with pkgs; [
-    ttyd
-  ];
-
   programs.ssh = {
     enable = true;
     enableDefaultConfig = false;

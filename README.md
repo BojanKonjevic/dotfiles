@@ -64,6 +64,15 @@ Currently defined hosts:
 
 ## the desktop (Linux)
 
+Linux hosts use the standard NixOS graphics stack. AMD and Intel hosts can use the default kernel drivers and Mesa. To enable the NVIDIA driver on a host with a Turing or newer GPU, add `hosts/<name>/gpu.nix` with the following settings. NixOS picks the driver from the same nixpkgs as the host kernel.
+
+```nix
+{
+  services.xserver.videoDrivers = ["nvidia"];
+  hardware.nvidia.open = true;
+}
+```
+
 The entire desktop UI is built on **Quickshell** (QML) — bar, notification popups, notification panel, media/audio panel, app launcher, clipboard managers, wallpaper picker. Everything.
 
 The reason is cohesion. One language, one renderer, one visual style, rather than waybar + swaync + rofi each doing their own thing. The bar and all its panels share a single `barState` object so every panel can know about and react to every other panel cleanly.

@@ -62,7 +62,6 @@ in {
         # ── Profiles ───────────────────────────────────────────────────────
         ../../profiles/system/nixos/base.nix
         ../../profiles/system/nixos/misc.nix
-        ../../profiles/system/nixos/nvidia.nix
         ../../profiles/system/shared/programming.nix
       ]
       ++ inputs.nixpkgs.lib.optionals (userConfig.gaming.enable or false) [

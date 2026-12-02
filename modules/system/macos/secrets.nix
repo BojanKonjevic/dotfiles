@@ -22,11 +22,6 @@
       owner = userConfig.username;
       mode = "0400";
     };
-    tailscale = {
-      file = "${self}/secrets/tailscale.age";
-      owner = "root";
-      mode = "0400";
-    };
   };
   age.identityPaths = ["${userConfig.homeDirectory}/.ssh/id_ed25519"];
 }
