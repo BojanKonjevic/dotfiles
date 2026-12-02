@@ -14,6 +14,7 @@
     ./plugins/harpoon.nix
     ./plugins/leetcode.nix
     ./plugins/obsidian.nix
+    ./plugins/oracle.nix
   ];
 
   home.packages = [pkgs.nixd];

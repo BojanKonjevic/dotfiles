@@ -1,113 +1,95 @@
-#include <ApplicationServices/ApplicationServices.h>
-#include <CoreFoundation/CoreFoundation.h>
 #include <CoreGraphics/CoreGraphics.h>
-#include <fcntl.h>
-#include <mach-o/dyld.h>
-#include <signal.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/un.h>
 #include <unistd.h>
-static int alreadyPromptedFor(const char *exe) {
-  char prev[1024] = {0};
-  FILE *f = fopen("/tmp/ksd.prompted", "r");
-  if (!f) {
-    return 0;
+
+static void sendKey(CGKeyCode code, CGEventFlags flags) {
+  CGEventRef down = CGEventCreateKeyboardEvent(NULL, code, true);
+  CGEventRef up = CGEventCreateKeyboardEvent(NULL, code, false);
+  if (down && up) {
+    CGEventSetFlags(down, flags);
+    CGEventSetFlags(up, flags);
+    CGEventPost(kCGSessionEventTap, down);
+    usleep(10000);
+    CGEventPost(kCGSessionEventTap, up);
   }
-  size_t r = fread(prev, 1, sizeof(prev) - 1, f);
-  (void)r;
-  fclose(f);
-  return strcmp(prev, exe) == 0;
+  if (down) CFRelease(down);
+  if (up) CFRelease(up);
 }
-static void markPromptedFor(const char *exe) {
-  FILE *f = fopen("/tmp/ksd.prompted", "w");
-  if (f) {
-    fputs(exe, f);
-    fclose(f);
+
+static int serve(int fd, const struct sockaddr_un *address) {
+  if (!CGPreflightPostEventAccess()) {
+    CGRequestPostEventAccess();
+    fprintf(stderr, "ksd: waiting for permission to post keyboard events\n");
+    // Give the grant time to become visible. launchd retries with a fresh
+    // process if this process continues to see the previous grant state.
+    for (int attempt = 0; attempt < 30 && !CGPreflightPostEventAccess(); attempt++)
+      sleep(1);
+    if (!CGPreflightPostEventAccess()) return 1;
   }
-}
-static void waitForTrust(void) {
-  if (AXIsProcessTrusted()) {
-    fprintf(stderr, "ksd: accessibility trusted\n");
-    return;
-  }
-  char exe[1024] = {0};
-  uint32_t size = sizeof(exe);
-  if (_NSGetExecutablePath(exe, &size) != 0) {
-    snprintf(exe, sizeof(exe), "unknown");
-  }
-  if (!alreadyPromptedFor(exe)) {
-    fprintf(stderr, "ksd: not trusted, requesting approval\n");
-    const void *keys[] = {kAXTrustedCheckOptionPrompt};
-    const void *vals[] = {kCFBooleanTrue};
-    CFDictionaryRef opts = CFDictionaryCreate(
-        NULL, keys, vals, 1, &kCFTypeDictionaryKeyCallBacks,
-        &kCFTypeDictionaryValueCallBacks);
-    AXIsProcessTrustedWithOptions(opts);
-    CFRelease(opts);
-    markPromptedFor(exe);
-  } else {
-    fprintf(stderr, "ksd: not trusted (already prompted)\n");
-  }
-  int n = 0;
-  while (!AXIsProcessTrusted() && n < 24) {
-    if (n % 12 == 0) {
-      fprintf(stderr, "ksd: waiting for Accessibility approval...\n");
-    }
-    sleep(5);
-    n++;
-  }
-  if (!AXIsProcessTrusted()) {
-    fprintf(stderr, "ksd: approval not yet visible, exiting for respawn\n");
-    exit(1);
-  }
-  fprintf(stderr, "ksd: accessibility trusted\n");
-}
-static void send_key(CGKeyCode code, CGEventFlags flags) {
-  CGEventRef d = CGEventCreateKeyboardEvent(NULL, code, true);
-  CGEventSetFlags(d, flags);
-  CGEventPost(kCGSessionEventTap, d);
-  CFRelease(d);
-  usleep(10000);
-  CGEventRef u = CGEventCreateKeyboardEvent(NULL, code, false);
-  CGEventPost(kCGSessionEventTap, u);
-  CFRelease(u);
-}
-int main(int argc, char **argv) {
-  if (argc < 3) {
-    fprintf(stderr, "usage: %s <fifo-path> <key-code> [extra-mods]\n", argv[0]);
-    fprintf(stderr, "  extra-mods: comma-separated, any of: control,option,shift\n");
+
+  umask(0077);
+  if (unlink(address->sun_path) < 0 && errno != ENOENT) {
+    perror("ksd: remove stale socket");
     return 1;
   }
-  const char *fifo = argv[1];
-  CGKeyCode kc = (CGKeyCode)atoi(argv[2]);
-
-  CGEventFlags flags = kCGEventFlagMaskCommand;
-  if (argc >= 4) {
-    if (strstr(argv[3], "control")) flags |= kCGEventFlagMaskControl;
-    if (strstr(argv[3], "option"))  flags |= kCGEventFlagMaskAlternate;
-    if (strstr(argv[3], "shift"))   flags |= kCGEventFlagMaskShift;
+  if (bind(fd, (const struct sockaddr *)address, sizeof(*address)) < 0) {
+    perror("ksd: bind");
+    return 1;
   }
 
-  signal(SIGPIPE, SIG_IGN);
-  waitForTrust();
-  unlink(fifo);
-  mkfifo(fifo, 0666);
   for (;;) {
-    int fd = open(fifo, O_RDONLY);
-    if (fd < 0)
-      continue;
-    char buf[64];
-    while (read(fd, buf, sizeof(buf)) > 0) {
-      if (!AXIsProcessTrusted()) {
-        fprintf(stderr, "ksd: trust lost, dropping key (re-approve in "
-                        "Accessibility settings)\n");
-        continue;
-      }
-      send_key(kc, flags);
+    char action[16];
+    ssize_t size = recv(fd, action, sizeof(action) - 1, 0);
+    if (size < 0) {
+      if (errno == EINTR) continue;
+      perror("ksd: receive");
+      return 1;
     }
-    close(fd);
+    action[size] = '\0';
+    if (!CGPreflightPostEventAccess()) {
+      fprintf(stderr, "ksd: permission to post keyboard events was lost\n");
+      unlink(address->sun_path);
+      return 1;
+    }
+    if (strcmp(action, "close") == 0) sendKey(13, kCGEventFlagMaskCommand);
+    if (strcmp(action, "new") == 0) sendKey(45, kCGEventFlagMaskCommand);
+    if (strcmp(action, "quit") == 0) sendKey(12, kCGEventFlagMaskCommand);
+    if (strcmp(action, "quit-ghostty") == 0)
+      sendKey(12, kCGEventFlagMaskCommand | kCGEventFlagMaskControl |
+                      kCGEventFlagMaskAlternate);
   }
-  return 0;
+}
+
+int main(int argc, char **argv) {
+  if (argc != 3) {
+    fprintf(stderr, "usage: ksd <socket-path> <serve|close|new|quit|quit-ghostty>\n");
+    return 2;
+  }
+  struct sockaddr_un address = {.sun_family = AF_UNIX, .sun_len = sizeof(address)};
+  if (strlcpy(address.sun_path, argv[1], sizeof(address.sun_path)) >= sizeof(address.sun_path)) {
+    fprintf(stderr, "ksd: socket path is too long\n");
+    return 2;
+  }
+
+  int fd = socket(AF_UNIX, SOCK_DGRAM, 0);
+  if (fd < 0) {
+    perror("ksd: socket");
+    return 1;
+  }
+  int result = 0;
+  if (strcmp(argv[2], "serve") == 0) {
+    result = serve(fd, &address);
+  } else if (sendto(fd, argv[2], strlen(argv[2]), MSG_DONTWAIT,
+                    (const struct sockaddr *)&address, sizeof(address)) < 0) {
+    perror("ksd: shortcut service unavailable");
+    result = 1;
+  }
+  close(fd);
+  return result;
 }

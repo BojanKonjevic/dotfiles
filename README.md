@@ -74,7 +74,7 @@ Theming is **Catppuccin Mocha** everywhere — Hyprland, Neovim, ghostty, veskto
 
 ## the macbook (macOS)
 
-**Rift** is the tiling window manager — BSP layout, instant virtual workspaces (10 by default), gesture support, animations. Same keybindings as Hyprland (mod = ⌥, h/j/k/l for focus, Shift to move, numbers for workspaces). **JankyBorders** adds Catppuccin-themed window borders via CGS private APIs (no SIP required, installed from Homebrew, managed as a launchd agent).
+**Rift** is the tiling window manager — BSP layout, instant virtual workspaces (10 by default), gesture support, animations. Same keybindings as Hyprland (mod = ⌥, h/j/k/l for focus, Shift to move, numbers for workspaces).
 
 Global key-blocking (Cmd+Q/W/N/M/H reclaimed for Rift's own bindings) runs through **Karabiner-Elements**, configured declaratively via Nix rather than a hand-written daemon — per-app exceptions and blocked keys are just data in `modules/home/macos/karabiner.nix`. Rift's own synthetic key events bypass Karabiner's HID-level grabber, so its bindings keep working even for keys it blocks globally.
 

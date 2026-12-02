@@ -222,8 +222,98 @@
     ];
   };
 
+  utmEditingShortcutsRule = {
+    description = "UTM: Use Command for common Windows editing shortcuts";
+    manipulators = map (binding:
+      binding
+      // {
+        type = "basic";
+        conditions = [
+          {
+            type = "frontmost_application_if";
+            bundle_identifiers = ["^com\\.utmapp\\.UTM$"];
+          }
+        ];
+      }) (
+      (map (key: {
+        from = {
+          key_code = key;
+          modifiers.mandatory = ["command"];
+        };
+        to = [
+          {
+            key_code = key;
+            modifiers = ["left_control"];
+          }
+        ];
+      }) ["c" "v" "x" "a" "z" "s" "f"])
+      ++ [
+        {
+          from = {
+            key_code = "q";
+            modifiers.mandatory = ["option"];
+          };
+          to = [
+            {
+              key_code = "w";
+              modifiers = ["left_control"];
+            }
+          ];
+        }
+        {
+          from = {
+            key_code = "q";
+            modifiers.mandatory = ["option" "shift"];
+          };
+          to = [
+            {
+              key_code = "f4";
+              modifiers = ["left_option"];
+            }
+          ];
+        }
+      ]
+    );
+  };
+
+  leagueCommandRule = {
+    description = "League of Legends: Use Command as Option with ability level-up shortcuts";
+    manipulators = map (side: {
+      type = "basic";
+      from = {
+        key_code = "${side}_command";
+        modifiers.optional = ["any"];
+      };
+      to = [{key_code = "${side}_option";}];
+      to_if_other_key_pressed = [
+        {
+          other_keys = [
+            {
+              key_code = "tab";
+              modifiers.optional = ["any"];
+            }
+          ];
+          to = [{key_code = "${side}_command";}];
+        }
+        {
+          other_keys = map (key: {
+            key_code = key;
+            modifiers.optional = ["any"];
+          }) ["q" "w" "e" "r"];
+          to = [{key_code = "${side}_control";}];
+        }
+      ];
+      conditions = [
+        {
+          type = "frontmost_application_if";
+          bundle_identifiers = ["^com\\.riotgames\\.LeagueofLegends\\.GameClient$"];
+        }
+      ];
+    }) ["left" "right"];
+  };
+
   rules =
-    [ghosttyCmdHRule capsLockPaneNavRule]
+    [leagueCommandRule utmEditingShortcutsRule ghosttyCmdHRule capsLockPaneNavRule]
     ++ blockRules
     ++ [
       finderEnterOpensRule

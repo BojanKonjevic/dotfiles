@@ -16,7 +16,13 @@
   };
 
   homebrew = {
-    taps = builtins.attrNames config.nix-homebrew.taps;
+    # Mark all pinned taps trusted so `brew bundle cleanup` keeps their
+    # trust entries instead of wiping them (it rewrites trust.json from
+    # the Brewfile on every `--force-cleanup` run).
+    taps = map (name: {
+      inherit name;
+      trusted = true;
+    }) (builtins.attrNames config.nix-homebrew.taps);
     casks = [
       "boring-notch"
       "ghostty"

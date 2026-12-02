@@ -1,7 +1,6 @@
 {userConfig, ...}: {
   homebrew.brews = [
     "acsandmann/tap/rift"
-    "FelixKratz/formulae/borders"
   ];
 
   home-manager.users.${userConfig.username} = {
@@ -13,8 +12,6 @@
     ...
   }: let
     brewPrefix = "/opt/homebrew";
-    activeBorder = "0xff${lib.removePrefix "#" theme.mauve}";
-    inactiveBorder = "0xff${lib.removePrefix "#" theme.surface1}";
 
     ghosttyBundleId = "com.mitchellh.ghostty";
 
@@ -24,7 +21,6 @@
       /usr/bin/clang -o "$out/bin/ksd" ${./ksd.c} \
         -framework CoreFoundation \
         -framework CoreGraphics \
-        -framework ApplicationServices \
         -Wall -O2
     '';
 
@@ -35,7 +31,6 @@
         -framework AppKit \
         -framework CoreFoundation \
         -framework CoreGraphics \
-        -framework ApplicationServices \
         -Wall -O2
     '';
 
@@ -52,37 +47,44 @@
         -Wall -O2
     '';
 
-    fifoPath = "/tmp/close-window.fifo";
-    fifoPathNew = "/tmp/new-window.fifo";
-    fifoPathQuit = "/tmp/quit-app.fifo";
-    # Dedicated fifo for Ghostty's force-quit. Ghostty unbinds native Cmd+Q
-    # (so it can pass Cmd+Q through to nvim for :qa), so plain synthetic
-    # Cmd+Q from the shared quit-app fifo would do nothing there. This fifo
-    # is served by a separate ksd instance that posts Cmd+Ctrl+Option+Q
-    # instead — a combo with no OS-reserved meaning — which Ghostty's own
-    # keybind config maps to its native quit action.
-    fifoPathQuitGhostty = "/tmp/quit-app-ghostty.fifo";
+    ksdDir = "${config.home.homeDirectory}/Library/Application Support/ksd";
+    ksdSocket = "${ksdDir}/commands.sock";
+    desktopLogs = "${config.home.homeDirectory}/Library/Logs/nix-desktop";
 
     closeWindow = pkgs.writeShellScriptBin "close-window" ''
-      echo > "${fifoPath}"
+      exec "${ksd}/bin/ksd" "${ksdSocket}" close
     '';
 
     newWindow = pkgs.writeShellScriptBin "new-window" ''
-      echo > "${fifoPathNew}"
+      exec "${ksd}/bin/ksd" "${ksdSocket}" new
     '';
 
-    # App-aware: routes to the Ghostty-specific fifo (Cmd+Ctrl+Option+Q) when
-    # Ghostty is frontmost, otherwise the normal fifo (plain Cmd+Q) for every
-    # other app. This is the only place that needs to know about the split;
-    # Rift's modShift+Q binding always calls this same script either way.
     quitApp = pkgs.writeShellScriptBin "quit-app" ''
       frontmost=$(${frontmostApp}/bin/frontmost-app)
-
       if [ "$frontmost" = "${ghosttyBundleId}" ]; then
-        echo > "${fifoPathQuitGhostty}"
-      else
-        echo > "${fifoPathQuit}"
+        exec "${ksd}/bin/ksd" "${ksdSocket}" quit-ghostty
       fi
+      exec "${ksd}/bin/ksd" "${ksdSocket}" quit
+    '';
+
+    riftLoginCheck = pkgs.writeShellScript "rift-login-check" ''
+      printf '%s Rift login check started\n' "$(/bin/date '+%F %T')"
+      for attempt in {1..15}; do
+        if displays=$(${pkgs.coreutils}/bin/timeout 2 ${brewPrefix}/bin/rift-cli query displays) &&
+           workspaces=$(${pkgs.coreutils}/bin/timeout 2 ${brewPrefix}/bin/rift-cli query workspaces); then
+          if printf '%s\n' "$displays" | ${pkgs.jq}/bin/jq -e 'any(.[]; .space != null)' >/dev/null &&
+             printf '%s\n' "$workspaces" | ${pkgs.jq}/bin/jq -e 'length > 0' >/dev/null; then
+            printf '%s Rift has an active Space and workspaces (attempt %s)\n' "$(/bin/date '+%F %T')" "$attempt"
+            exit 0
+          fi
+          printf 'Attempt %s: IPC responded without an active Space or workspaces\n' "$attempt"
+        else
+          printf 'Attempt %s: Rift IPC unavailable\n' "$attempt"
+        fi
+        /bin/sleep 2
+      done
+      /bin/launchctl print "gui/$(/usr/bin/id -u)/sh.brew.rift" |
+        /usr/bin/grep -E 'state =|program =|pid =|last exit code ='
     '';
 
     bringWindow = pkgs.writeShellScriptBin "bring-window" ''
@@ -156,7 +158,7 @@
       ln -s "$out/Applications/RiftWSIndicator.app/Contents/MacOS/RiftWSIndicator" "$out/bin/rift-ws-indicator"
     '';
   in {
-    home.packages = [closeWindow newWindow quitApp bringWindow notesWindow workspaceIndicator ksd cursorHide frontmostApp];
+    home.packages = [closeWindow newWindow quitApp bringWindow notesWindow workspaceIndicator cursorHide frontmostApp];
     xdg.configFile."rift/config.toml".text = ''
       [settings]
       animate = false
@@ -259,106 +261,79 @@
       "mod + Equal" = "resize_window_grow"
     '';
 
-    xdg.configFile."borders/bordersrc" = {
-      text = ''
-        #! /bin/bash
-        options=(
-          style=round
-          width=${toString theme.borderSize}
-          hidpi=on
-          active_color=${activeBorder}
-          inactive_color=${inactiveBorder}
-          order=above
-          blacklist="zen"
+    # Rift itself is owned by Homebrew (sh.brew.rift). This job only
+    # records whether Rift discovered the desktop after login.
+    launchd.agents.rift-login-check = {
+      enable = true;
+      config = {
+        ProgramArguments = ["${riftLoginCheck}"];
+        LimitLoadToSessionType = "Aqua";
+        RunAtLoad = true;
+        StandardOutPath = "${desktopLogs}/rift-login.log";
+        StandardErrorPath = "${desktopLogs}/rift-login.log";
+      };
+    };
+
+    # Keep the executable path stable for macOS privacy grants. The optional
+    # signing-identity file contains the name or SHA-1 of a local Keychain
+    # identity. With a certificate, the same identity can survive code changes.
+    home.activation.installDesktopHelpers = lib.hm.dag.entryBetween ["setupLaunchAgents"] ["writeBoundary"] ''
+      run /usr/bin/install -d -m 700 "${ksdDir}" "${desktopLogs}"
+      if [[ -z "''${DRY_RUN:-}" ]]; then
+        (
+          set -e
+          source_binary="${ksd}/bin/ksd"
+          installed="${ksdDir}/ksd"
+          identity=-
+          if [[ -s "${ksdDir}/signing-identity" ]]; then
+            identity=$(<"${ksdDir}/signing-identity")
+          fi
+          checksum=$(/usr/bin/shasum -a 256 < "$source_binary")
+          stamp="$identity $checksum"
+          if [[ ! -x "$installed" || ! -f "${ksdDir}/installed-build" ||
+                "$(<"${ksdDir}/installed-build")" != "$stamp" ]]; then
+            temporary=$(/usr/bin/mktemp "${ksdDir}/ksd.XXXXXX")
+            trap '/bin/rm -f "$temporary"' EXIT
+            /usr/bin/install -m 700 "$source_binary" "$temporary"
+            /usr/bin/codesign --force --sign "$identity" --identifier "local.bojan.ksd" "$temporary"
+            /usr/bin/codesign --verify --strict "$temporary"
+            /bin/mv -f "$temporary" "$installed"
+            service="gui/$(/usr/bin/id -u)/org.nix-community.home.ksd"
+            if /bin/launchctl print "$service" >/dev/null 2>&1; then
+              /bin/launchctl kickstart -k "$service"
+            fi
+            printf '%s\n' "$stamp" > "${ksdDir}/installed-build"
+          fi
         )
-        borders "''${options[@]}"
-      '';
-      executable = true;
-    };
+      fi
+    '';
 
-    # Rift itself is owned by the Homebrew service (homebrew.mxcl.rift),
-    # which has held the singleton since it was enabled. A nix-managed
-    # launcher can never start a second instance, it only crash-loops
-    # ("Another Rift instance is already running") and re-fires the
-    # event-access request on every respawn, so there is intentionally
-    # no launchd agent for it here. If the Homebrew service is ever off:
-    # brew services start rift
-    launchd.agents.borders = {
+    # A Nix activation replaces the config symlink. Reload explicitly so
+    # a running Rift does not keep invoking commands from the old generation.
+    home.activation.reloadRiftConfig = lib.hm.dag.entryAfter ["setupLaunchAgents" "linkGeneration"] ''
+      if [[ -z "''${DRY_RUN:-}" ]]; then
+        rift_config="${config.xdg.configHome}/rift/config.toml"
+        rift_stamp="${ksdDir}/rift-config-checksum"
+        rift_checksum=$(/usr/bin/shasum -a 256 < "$rift_config")
+        if [[ ! -f "$rift_stamp" || "$(<"$rift_stamp")" != "$rift_checksum" ]]; then
+          if ${pkgs.coreutils}/bin/timeout 5 "${brewPrefix}/bin/rift-cli" execute config reload; then
+            printf '%s\n' "$rift_checksum" > "$rift_stamp"
+          else
+            printf '%s\n' "Rift did not reload. It will read the new config when it starts." >&2
+          fi
+        fi
+      fi
+    '';
+
+    launchd.agents.ksd = {
       enable = true;
       config = {
-        ProgramArguments = ["${pkgs.bash}/bin/bash" "${config.xdg.configHome}/borders/bordersrc"];
-        KeepAlive = true;
-        RunAtLoad = true;
-        StandardOutPath = "/tmp/borders.stdout.log";
-        StandardErrorPath = "/tmp/borders.stderr.log";
-        EnvironmentVariables = {
-          XDG_CONFIG_HOME = "${config.xdg.configHome}";
-          PATH = "${config.home.profileDirectory}/bin:/run/current-system/sw/bin:${brewPrefix}/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin";
-        };
-      };
-    };
-
-    # Force-quit for every app except Ghostty: plain synthetic Cmd+Q.
-    launchd.agents.quit-app = {
-      enable = true;
-      config = {
-        ProgramArguments = ["${ksd}/bin/ksd" "${fifoPathQuit}" "12"];
+        ProgramArguments = ["${ksdDir}/ksd" "${ksdSocket}" "serve"];
+        LimitLoadToSessionType = "Aqua";
         KeepAlive = true;
         RunAtLoad = true;
         ThrottleInterval = 10;
-        StandardOutPath = "/tmp/ksd-quit.stdout.log";
-        StandardErrorPath = "/tmp/ksd-quit.stderr.log";
-        EnvironmentVariables = {
-          PATH = "/usr/bin:/bin";
-        };
-      };
-    };
-
-    # Force-quit for Ghostty only: Cmd+Ctrl+Option+Q, which Ghostty's own
-    # keybind config maps to its native quit action ("super+ctrl+alt+q =
-    # quit"). Kept separate from Cmd+Q so nvim's <D-q> (:qa) is unaffected.
-    launchd.agents.quit-app-ghostty = {
-      enable = true;
-      config = {
-        ProgramArguments = ["${ksd}/bin/ksd" "${fifoPathQuitGhostty}" "12" "control,option"];
-        KeepAlive = true;
-        RunAtLoad = true;
-        ThrottleInterval = 10;
-        StandardOutPath = "/tmp/ksd-quit-ghostty.stdout.log";
-        StandardErrorPath = "/tmp/ksd-quit-ghostty.stderr.log";
-        EnvironmentVariables = {
-          PATH = "/usr/bin:/bin";
-        };
-      };
-    };
-
-    launchd.agents.close-window = {
-      enable = true;
-      config = {
-        ProgramArguments = ["${ksd}/bin/ksd" "${fifoPath}" "13"];
-        KeepAlive = true;
-        RunAtLoad = true;
-        ThrottleInterval = 10;
-        StandardOutPath = "/tmp/ksd-close.stdout.log";
-        StandardErrorPath = "/tmp/ksd-close.stderr.log";
-        EnvironmentVariables = {
-          PATH = "/usr/bin:/bin";
-        };
-      };
-    };
-
-    launchd.agents.new-window = {
-      enable = true;
-      config = {
-        ProgramArguments = ["${ksd}/bin/ksd" "${fifoPathNew}" "45"];
-        KeepAlive = true;
-        RunAtLoad = true;
-        ThrottleInterval = 10;
-        StandardOutPath = "/tmp/ksd-new.stdout.log";
-        StandardErrorPath = "/tmp/ksd-new.stderr.log";
-        EnvironmentVariables = {
-          PATH = "/usr/bin:/bin";
-        };
+        StandardErrorPath = "${desktopLogs}/ksd.log";
       };
     };
 
@@ -369,8 +344,8 @@
         KeepAlive = true;
         RunAtLoad = true;
         ThrottleInterval = 10;
-        StandardOutPath = "/tmp/cursor-hide.stdout.log";
-        StandardErrorPath = "/tmp/cursor-hide.stderr.log";
+        LimitLoadToSessionType = "Aqua";
+        StandardErrorPath = "${desktopLogs}/cursor-hide.log";
         EnvironmentVariables = {
           PATH = "/usr/bin:/bin";
         };

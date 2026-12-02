@@ -35,16 +35,20 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nix-homebrew.url = "github:zhaofengli/nix-homebrew";
-    FelixKratz-formulae = {
-      url = "github:FelixKratz/homebrew-formulae";
-      flake = false;
-    };
     acsandmann-tap = {
       url = "github:acsandmann/homebrew-tap";
       flake = false;
     };
     boring-notch-brew = {
       url = "github:TheBoredTeam/homebrew-boring-notch";
+      flake = false;
+    };
+    sikarugir-brew = {
+      url = "github:Sikarugir-App/homebrew-sikarugir";
+      flake = false;
+    };
+    anomalyco-brew = {
+      url = "github:anomalyco/homebrew-tap";
       flake = false;
     };
     treefmt-nix = {

@@ -17,15 +17,11 @@ in {
     user = userConfig.username;
     autoMigrate = true;
     taps = {
-      "FelixKratz/formulae" = inputs.FelixKratz-formulae;
       "acsandmann/tap" = inputs.acsandmann-tap;
     };
     trust = {
-      taps = ["FelixKratz/formulae" "acsandmann/tap"];
-      formulae = [
-        "FelixKratz/formulae/borders"
-        "acsandmann/tap/rift"
-      ];
+      taps = ["acsandmann/tap"];
+      formulae = ["acsandmann/tap/rift"];
     };
   };
 
@@ -36,11 +32,11 @@ in {
     enable = true;
     onActivation = {
       cleanup = "uninstall";
-      autoUpdate = true;
-      upgrade = true;
+      autoUpdate = false;
+      upgrade = false;
     };
     brews = ["mas"];
-    casks = ["t3-code" "coderabbit"];
+    casks = ["t3-code" "codex" "coderabbit"];
     masApps = {};
   };
 
@@ -56,6 +52,21 @@ in {
   # remove items from trust lists, the corresponding trust entries *are*
   # removed here, unlike the default imperative path.
   system.activationScripts.setup-homebrew.text = lib.mkBefore ''
+    # Bundle cleanup tries to load installed formulae before untapping.
+    # Remove the retired Borders kegs first, even if the old tap has
+    # already lost trust during an earlier activation.
+    if [[ -x "${config.homebrew.prefix}/bin/brew" && -d "${config.homebrew.prefix}/Cellar/borders" ]]; then
+      /usr/bin/sudo -H -u ${lib.escapeShellArg userConfig.username} \
+        /usr/bin/env HOMEBREW_NO_AUTO_UPDATE=1 \
+        "${config.homebrew.prefix}/bin/brew" uninstall --force --formula felixkratz/formulae/borders
+    fi
+    # nix-homebrew created this tap as root. Let Bundle untap it as the
+    # Homebrew user after the retired formula is gone.
+    retired_tap="${config.homebrew.prefix}/Library/Taps/felixkratz/formulae"
+    if [[ -d "$retired_tap" && ! -L "$retired_tap" ]]; then
+      /usr/sbin/chown -Rh ${lib.escapeShellArg userConfig.username} "$retired_tap"
+    fi
+
     TRUST_DIR="${userConfig.homeDirectory}/.config/homebrew"
     mkdir -p "$TRUST_DIR"
 

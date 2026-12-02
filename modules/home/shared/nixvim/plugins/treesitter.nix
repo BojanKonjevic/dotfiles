@@ -22,6 +22,7 @@
       nix
       python
       query
+      sql
       typescript
       tsx
       vim

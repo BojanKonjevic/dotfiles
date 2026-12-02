@@ -137,6 +137,15 @@
       action.__raw = ''
         function()
           local file = vim.fn.expand("%:p")
+          local ft = vim.bo.filetype
+          if ft == "sql" or file:match("%.sql$") then
+            if _G.OracleRunner then
+              _G.OracleRunner.run_sql("normal")
+            else
+              vim.notify("Oracle runner not loaded", vim.log.levels.ERROR)
+            end
+            return
+          end
           local term = require("toggleterm.terminal").Terminal:new({
             cmd = "python3 " .. vim.fn.shellescape(file),
             direction = "float",
@@ -151,7 +160,23 @@
           term:toggle()
         end
       '';
-      options.desc = "[R]un Python file";
+      options.desc = "[R]un file or SQL block";
+    }
+    {
+      mode = "v";
+      key = "<leader>r";
+      action.__raw = ''
+        function()
+          local file = vim.fn.expand("%:p")
+          local ft = vim.bo.filetype
+          if ft == "sql" or file:match("%.sql$") then
+            if _G.OracleRunner then
+              _G.OracleRunner.run_sql("visual")
+            end
+          end
+        end
+      '';
+      options.desc = "[R]un selected SQL";
     }
   ];
 }
