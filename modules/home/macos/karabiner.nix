@@ -8,8 +8,6 @@
   # Apps that should keep native Cmd+key behavior. Add bundle identifiers here
   # using regex format (e.g. "^com\\.mitchellh\\.ghostty$").
   # Start empty — no exceptions; all apps have Cmd+Q/W/N/M/H blocked.
-  # Rift's own mod+Q/modShift+Q/mod+N go through ksd's synthetic CGEventPost,
-  # which bypasses Karabiner's HID-level grabber, so those still work.
   appExceptions = [];
 
   finderBundleId = "^com\\.apple\\.finder$";
@@ -22,28 +20,28 @@
   blockedKeys = [
     {
       key = "q";
-      desc = "Disable Cmd+Q (quit) — use Rift mod+Shift+Q instead";
+      desc = "Disable Cmd+Q (quit), use Option+Shift+Q";
       excludeFinder = false;
       excludeTerminal = true;
     }
     {
       key = "w";
-      desc = "Disable Cmd+W (close window) — use Rift mod+Q instead";
+      desc = "Disable Cmd+W (close tab or window), use Option+Q";
       excludeFinder = false;
     }
     {
       key = "n";
-      desc = "Disable Cmd+N (new window) — use Rift mod+N instead";
+      desc = "Disable Cmd+N (new window), use Option+N";
       excludeFinder = false;
     }
     {
       key = "m";
-      desc = "Disable Cmd+M (minimize) — Rift owns window management";
+      desc = "Disable Cmd+M (minimize)";
       excludeFinder = false;
     }
     {
       key = "h";
-      desc = "Disable Cmd+H (hide) — Rift owns window management";
+      desc = "Disable Cmd+H (hide)";
       excludeFinder = true; # Finder reclaims Cmd+H for "navigate left"
       # No excludeTerminal here: Ghostty's Cmd+H is handled by
       # ghosttyCmdHRule below, which remaps it to Cmd+Ctrl+H *before*
@@ -312,8 +310,70 @@
     }) ["left" "right"];
   };
 
+  appShortcutsRule = {
+    description = "Option shortcuts for close, quit, new window, and fullscreen";
+    manipulators = let
+      bind = {
+        key,
+        shift ? false,
+        output,
+        modifiers,
+        conditions ? [],
+      }: {
+        type = "basic";
+        from = {
+          key_code = key;
+          modifiers.mandatory = ["option"] ++ lib.optional shift "shift";
+        };
+        to = [
+          {
+            key_code = output;
+            inherit modifiers;
+          }
+        ];
+        inherit conditions;
+      };
+      ghostty = type: [
+        {
+          inherit type;
+          bundle_identifiers = [terminalBundleId];
+        }
+      ];
+    in [
+      (bind {
+        key = "q";
+        output = "w";
+        modifiers = ["left_command"];
+      })
+      (bind {
+        key = "q";
+        shift = true;
+        output = "q";
+        modifiers = ["left_command" "left_control" "left_option"];
+        conditions = ghostty "frontmost_application_if";
+      })
+      (bind {
+        key = "q";
+        shift = true;
+        output = "q";
+        modifiers = ["left_command"];
+        conditions = ghostty "frontmost_application_unless";
+      })
+      (bind {
+        key = "n";
+        output = "n";
+        modifiers = ["left_command"];
+      })
+      (bind {
+        key = "f";
+        output = "f";
+        modifiers = ["left_command" "left_control"];
+      })
+    ];
+  };
+
   rules =
-    [leagueCommandRule utmEditingShortcutsRule ghosttyCmdHRule capsLockPaneNavRule]
+    [leagueCommandRule utmEditingShortcutsRule ghosttyCmdHRule capsLockPaneNavRule appShortcutsRule]
     ++ blockRules
     ++ [
       finderEnterOpensRule
@@ -323,7 +383,7 @@ in {
   home.packages = [pkgs.jq];
   xdg.configFile."karabiner/assets/complex_modifications/nix-cmd-block.json" = {
     text = builtins.toJSON {
-      title = "Block native Cmd shortcuts (Rift owns window management via mod) + Finder navigation";
+      title = "macOS shortcuts and app-specific mappings";
       inherit rules;
     };
   };

@@ -6,7 +6,6 @@
   imports = [
     ../../../modules/system/macos/mouse.nix
     ../../../modules/system/macos/raycast
-    ../../../modules/system/macos/rift
   ];
 
   nix-homebrew.taps."TheBoredTeam/boring-notch" = inputs.boring-notch-brew;
@@ -28,7 +27,7 @@
       "ghostty"
       "karabiner-elements"
       "shottr"
-      "stats"
+      "vesktop"
     ];
   };
 }

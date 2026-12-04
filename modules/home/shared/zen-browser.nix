@@ -5,8 +5,30 @@
   theme,
   ...
 }: let
+  isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
+  colors =
+    theme
+    // lib.optionalAttrs isDarwin {
+      base = "#17191b";
+      crust = "#141618";
+      mantle = "#16181a";
+      surface0 = "#2b2626";
+      surface1 = "#3b302e";
+      surface2 = "#51403c";
+      text = "#f0f2f5";
+      mauve = "#bc9287";
+      blue = "#bc9287";
+    };
+  accentHover =
+    if isDarwin
+    then "#cda69a"
+    else "rgb(217, 191, 249)";
+  accentActive =
+    if isDarwin
+    then "#b18479"
+    else "rgb(223, 167, 247)";
   zenBase =
-    if pkgs.stdenv.hostPlatform.isDarwin
+    if isDarwin
     then "Library/Application Support/zen"
     else ".zen";
   zenProfile = "${config.home.username}.default";
@@ -45,10 +67,6 @@ in {
           install_url = "https://addons.mozilla.org/firefox/downloads/latest/to-google-translate/latest.xpi";
           installation_mode = "force_installed";
         };
-        "{7a7a4a92-a2a0-41d1-9fd7-1e92480d612d}" = {
-          install_url = "https://addons.mozilla.org/firefox/downloads/latest/styl-us/latest.xpi";
-          installation_mode = "force_installed";
-        };
         "{d7742d87-e61d-4b78-b8a1-b469842139fa}" = {
           install_url = "https://addons.mozilla.org/firefox/downloads/latest/vimium-ff/latest.xpi";
           installation_mode = "force_installed";
@@ -56,7 +74,7 @@ in {
       };
     };
   };
-  home.activation.zenInjectConfig = lib.hm.dag.entryAfter ["writeBoundary"] ''
+  home.activation.zenInjectConfig = lib.hm.dag.entryAfter ["linkGeneration"] ''
     base="$HOME/${zenBase}"
     mkdir -p "$base"
 
@@ -82,6 +100,10 @@ in {
       user_pref("browser.warnOnQuitShortcut", false);
       user_pref("browser.aboutConfig.showWarning", false);
       user_pref("browser.search.separatePrivateDefault", false);
+      ${lib.optionalString isDarwin ''
+        user_pref("zen.theme.accent-color", "${colors.mauve}");
+        user_pref("zen.urlbar.replace-newtab", true);
+      ''}
       user_pref("browser.newtabpage.activity-stream.showSearch", false);
       user_pref("browser.newtabpage.activity-stream.feeds.topsites", true);
       user_pref("accessibility.typeaheadfind.flashBar", 0);
@@ -121,7 +143,7 @@ in {
       # chrome/ CSS — copy from the home-manager managed originals,
       # skipping self (same profile dir) to avoid cp error and abort.
       mkdir -p "$profile_dir/chrome"
-      for css in userChrome.css userContent.css; do
+      for css in userChrome.css userContent.css ${lib.optionalString isDarwin "slate-torii.png"}; do
         src="$base/${zenProfile}/chrome/$css"
         if [ -f "$src" ] && [ "$profile_dir" != "$base/${zenProfile}/" ]; then
           cp -fL "$src" "$profile_dir/chrome/$css"
@@ -130,15 +152,18 @@ in {
     done
   '';
 
+  home.file."${zenBase}/${zenProfile}/chrome/slate-torii.png".source =
+    lib.mkIf isDarwin ../macos/t3code/slate-torii.png;
+
   home.file."${zenBase}/${zenProfile}/chrome/userChrome.css".text = ''
     :root {
-      --zen-primary-color: ${theme.mauve} !important;
-      --zen-colors-primary: ${theme.surface0} !important;
-      --zen-colors-secondary: ${theme.surface0} !important;
-      --zen-colors-tertiary: ${theme.mantle} !important;
-      --zen-themed-toolbar-bg: ${theme.mantle} !important;
-      --zen-main-browser-background: ${theme.mantle} !important;
-      --zen-view-background: ${theme.base} !important;
+      --zen-primary-color: ${colors.mauve} !important;
+      --zen-colors-primary: ${colors.surface0} !important;
+      --zen-colors-secondary: ${colors.surface0} !important;
+      --zen-colors-tertiary: ${colors.mantle} !important;
+      --zen-themed-toolbar-bg: ${colors.mantle} !important;
+      --zen-main-browser-background: ${colors.mantle} !important;
+      --zen-view-background: ${colors.base} !important;
     }
 
     #zen-sidebar,
@@ -148,18 +173,18 @@ in {
     #zen-workspaces-box,
     #zen-workspaces-button,
     #tabbrowser-tabs {
-      background-color: ${theme.crust} !important;
-      color: ${theme.text} !important;
-      border-color: ${theme.surface0} !important;
+      background-color: ${colors.crust} !important;
+      color: ${colors.text} !important;
+      border-color: ${colors.surface0} !important;
     }
 
     #tabbrowser-tabs .tabbrowser-tab[selected="true"],
     #tabbrowser-tabs .tabbrowser-tab[visuallyselected="true"],
     #zen-workspaces-button[active],
     #zen-workspaces-button[selected] {
-      background-color: ${theme.surface0} !important;
-      color: ${theme.mauve} !important;
-      border-inline-start-color: ${theme.mauve} !important;
+      background-color: ${colors.surface0} !important;
+      color: ${colors.mauve} !important;
+      border-inline-start-color: ${colors.mauve} !important;
     }
 
     #urlbar[open],
@@ -169,8 +194,8 @@ in {
     .urlbarView-url,
     #urlbar-background,
     #urlbar[breakout][open] > #urlbar-input-container {
-      background-color: ${theme.base} !important;
-      color: ${theme.text} !important;
+      background-color: ${colors.base} !important;
+      color: ${colors.text} !important;
     }
 
     #navigator-toolbox {
@@ -181,7 +206,7 @@ in {
     }
 
     .urlbarView-row[selected] {
-      background-color: ${theme.surface0} !important;
+      background-color: ${colors.surface0} !important;
     }
 
     #newtabGrid,
@@ -189,7 +214,7 @@ in {
     .newtab-customize-overlay,
     .browserContainer,
     #newtab-page {
-      background-color: ${theme.base} !important;
+      background-color: ${colors.base} !important;
     }
 
     #PopupAutoCompleteRichResult,
@@ -197,15 +222,15 @@ in {
     menu,
     menuitem,
     .panel-arrowcontent {
-      background-color: ${theme.base} !important;
-      color: ${theme.text} !important;
-      --arrowpanel-background: ${theme.base} !important;
+      background-color: ${colors.base} !important;
+      color: ${colors.text} !important;
+      --arrowpanel-background: ${colors.base} !important;
     }
 
     toolbarbutton:hover,
     .toolbarbutton-1:hover,
     #zen-workspaces-button:hover {
-      background-color: ${theme.surface0} !important;
+      background-color: ${colors.surface0} !important;
     }
   '';
 
@@ -214,49 +239,58 @@ in {
 
       @-moz-document url-prefix("about:") {
         :root {
-          --in-content-page-color: ${theme.text} !important;
-          --color-accent-primary: ${theme.mauve} !important;
-          --color-accent-primary-hover: rgb(217, 191, 249) !important;
-          --color-accent-primary-active: rgb(223, 167, 247) !important;
-          background-color: ${theme.base} !important;
-          --in-content-page-background: ${theme.base} !important;
+          --in-content-page-color: ${colors.text} !important;
+          --color-accent-primary: ${colors.mauve} !important;
+          --color-accent-primary-hover: ${accentHover} !important;
+          --color-accent-primary-active: ${accentActive} !important;
+          background-color: ${colors.base} !important;
+          --in-content-page-background: ${colors.base} !important;
         }
       }
 
       @-moz-document url("about:newtab"), url("about:home") {
         :root {
-          --newtab-background-color: ${theme.base} !important;
-          --newtab-background-color-secondary: ${theme.surface0} !important;
-          --newtab-element-hover-color: ${theme.surface0} !important;
-          --newtab-text-primary-color: ${theme.text} !important;
-          --newtab-wordmark-color: ${theme.text} !important;
-          --newtab-primary-action-background: ${theme.mauve} !important;
+          --newtab-background-color: ${colors.base} !important;
+          --newtab-background-color-secondary: ${colors.surface0} !important;
+          --newtab-element-hover-color: ${colors.surface0} !important;
+          --newtab-text-primary-color: ${colors.text} !important;
+          --newtab-wordmark-color: ${colors.text} !important;
+          --newtab-primary-action-background: ${colors.mauve} !important;
         }
-        .icon { color: ${theme.mauve} !important; }
+        ${lib.optionalString isDarwin ''
+      body {
+        background: linear-gradient(rgba(15, 17, 19, 0.72), rgba(15, 17, 19, 0.86)),
+          url("slate-torii.png") center / cover no-repeat fixed !important;
+      }
+      .outer-wrapper {
+        background: transparent !important;
+      }
+    ''}
+        .icon { color: ${colors.mauve} !important; }
         .card-outer:is(:hover, :focus, .active):not(.placeholder) .card-title {
-          color: ${theme.mauve} !important;
+          color: ${colors.mauve} !important;
         }
         .top-site-outer .search-topsite {
-          background-color: ${theme.blue} !important;
+          background-color: ${colors.blue} !important;
         }
       }
 
       @-moz-document url-prefix("about:preferences") {
         :root {
-          --zen-colors-tertiary: ${theme.mantle} !important;
-          --in-content-text-color: ${theme.text} !important;
-          --link-color: ${theme.mauve} !important;
-          --link-color-hover: rgb(217, 191, 249) !important;
-          --zen-colors-primary: ${theme.surface0} !important;
-          --in-content-box-background: ${theme.surface0} !important;
-          --zen-primary-color: ${theme.mauve} !important;
+          --zen-colors-tertiary: ${colors.mantle} !important;
+          --in-content-text-color: ${colors.text} !important;
+          --link-color: ${colors.mauve} !important;
+          --link-color-hover: ${accentHover} !important;
+          --zen-colors-primary: ${colors.surface0} !important;
+          --in-content-box-background: ${colors.surface0} !important;
+          --zen-primary-color: ${colors.mauve} !important;
         }
-        groupbox, moz-card { background: ${theme.base} !important; }
+        groupbox, moz-card { background: ${colors.base} !important; }
         button, groupbox menulist {
-          background: ${theme.surface0} !important;
-          color: ${theme.text} !important;
+          background: ${colors.surface0} !important;
+          color: ${colors.text} !important;
         }
-        .main-content { background-color: ${theme.crust} !important; }
+        .main-content { background-color: ${colors.crust} !important; }
         .identity-color-blue      { --identity-tab-color: #8aadf4 !important; --identity-icon-color: #8aadf4 !important; }
         .identity-color-turquoise { --identity-tab-color: #8bd5ca !important; --identity-icon-color: #8bd5ca !important; }
         .identity-color-green     { --identity-tab-color: #a6da95 !important; --identity-icon-color: #a6da95 !important; }
@@ -269,25 +303,25 @@ in {
 
       @-moz-document url-prefix("about:addons") {
         :root {
-          --zen-dark-color-mix-base: ${theme.mantle} !important;
-          --background-color-box: ${theme.base} !important;
+          --zen-dark-color-mix-base: ${colors.mantle} !important;
+          --background-color-box: ${colors.base} !important;
         }
       }
 
       @-moz-document url-prefix("about:protections") {
         :root {
-          --zen-primary-color: ${theme.base} !important;
-          --social-color: ${theme.mauve} !important;
-          --coockie-color: ${theme.sky} !important;
-          --fingerprinter-color: ${theme.yellow} !important;
-          --cryptominer-color: ${theme.lavender} !important;
-          --tracker-color: ${theme.green} !important;
-          --in-content-primary-button-background-hover: ${theme.surface2} !important;
-          --in-content-primary-button-text-color-hover: ${theme.text} !important;
-          --in-content-primary-button-background: ${theme.surface1} !important;
-          --in-content-primary-button-text-color: ${theme.text} !important;
+          --zen-primary-color: ${colors.base} !important;
+          --social-color: ${colors.mauve} !important;
+          --coockie-color: ${colors.sky} !important;
+          --fingerprinter-color: ${colors.yellow} !important;
+          --cryptominer-color: ${colors.lavender} !important;
+          --tracker-color: ${colors.green} !important;
+          --in-content-primary-button-background-hover: ${colors.surface2} !important;
+          --in-content-primary-button-text-color-hover: ${colors.text} !important;
+          --in-content-primary-button-background: ${colors.surface1} !important;
+          --in-content-primary-button-text-color: ${colors.text} !important;
         }
-        .card { background-color: ${theme.surface0} !important; }
+        .card { background-color: ${colors.surface0} !important; }
       }
     }
   '';

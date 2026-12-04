@@ -68,57 +68,61 @@ in {
   programs.ghostty = {
     enable = true;
     package = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin null;
-    settings = {
-      font-family = theme.fontName;
-      font-family-bold = theme.fontName;
-      font-family-italic = theme.fontName;
-      font-family-bold-italic = theme.fontName;
+    settings =
+      {
+        font-family = theme.fontName;
+        font-family-bold = theme.fontName;
+        font-family-italic = theme.fontName;
+        font-family-bold-italic = theme.fontName;
 
-      cursor-style = "block";
-      cursor-style-blink = false;
+        cursor-style = "block";
+        cursor-style-blink = false;
 
-      window-decoration = false;
+        window-decoration = false;
 
-      window-padding-x = "10,10";
-      window-padding-y = "0,10";
+        window-padding-x = "10,10";
+        window-padding-y = "0,10";
 
-      font-style = "Bold";
-      font-style-bold = "Bold";
-      font-style-italic = "Bold Italic";
-      font-style-bold-italic = "Bold Italic";
+        font-style = "Bold";
+        font-style-bold = "Bold";
+        font-style-italic = "Bold Italic";
+        font-style-bold-italic = "Bold Italic";
 
-      copy-on-select = false;
-      clipboard-read = "allow";
-      clipboard-write = "allow";
-      clipboard-paste-protection = false;
+        copy-on-select = false;
+        clipboard-read = "allow";
+        clipboard-write = "allow";
+        clipboard-paste-protection = false;
 
-      shell-integration = "zsh";
+        shell-integration = "zsh";
 
-      confirm-close-surface = false;
+        confirm-close-surface = false;
 
-      keybind = [
-        "super+ctrl+alt+q=quit"
-        "super+shift+j=unbind"
-        "super+ctrl+shift+j=unbind"
-        "super+q=unbind"
-        "super+f=unbind"
-        "super+a=unbind"
-        "super+1=unbind"
-        "super+2=unbind"
-        "super+3=unbind"
-        "super+4=unbind"
-        "super+digit_1=unbind"
-        "super+digit_2=unbind"
-        "super+digit_3=unbind"
-        "super+digit_4=unbind"
-      ];
+        keybind = [
+          "super+ctrl+alt+q=quit"
+          "super+shift+j=unbind"
+          "super+ctrl+shift+j=unbind"
+          "super+q=unbind"
+          "super+f=unbind"
+          "super+a=unbind"
+          "super+1=unbind"
+          "super+2=unbind"
+          "super+3=unbind"
+          "super+4=unbind"
+          "super+digit_1=unbind"
+          "super+digit_2=unbind"
+          "super+digit_3=unbind"
+          "super+digit_4=unbind"
+        ];
 
-      theme = "catppuccin-mocha";
+        theme = "catppuccin-mocha";
 
-      background-opacity = 0.90;
-      background-opacity-cells = true;
-      background-blur = true;
-    };
+        background-opacity = 0.90;
+        background-opacity-cells = true;
+        background-blur = true;
+      }
+      // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+        maximize = true;
+      };
   };
   programs.zsh = {
     enable = true;

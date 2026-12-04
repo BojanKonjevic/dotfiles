@@ -1,10 +1,30 @@
 {
+  lib,
   pkgs,
   theme,
   ...
 }: let
+  isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
+  colors =
+    theme
+    // lib.optionalAttrs isDarwin {
+      base = "#17191b";
+      mantle = "#16181a";
+      crust = "#141618";
+      surface0 = "#302b2e";
+      text = "#f0f2f5";
+      subtext0 = "#b5aaa8";
+      mauve = "#bc9287";
+      blue = "#cda69a";
+    };
+  accentHover =
+    if isDarwin
+    then "#cda69a"
+    else colors.mauve;
   vaultPath = "Documents/Obsidian";
 in {
+  catppuccin.obsidian.enable = lib.mkIf isDarwin false;
+
   programs.obsidian = {
     enable = true;
 
@@ -71,21 +91,24 @@ in {
 
       cssSnippets = [
         {
-          name = "catppuccin";
+          name =
+            if isDarwin
+            then "slate-torii"
+            else "catppuccin";
           text = ''
             .theme-dark {
-              --background-primary: ${theme.base};
-              --background-primary-alt: ${theme.mantle};
-              --background-secondary: ${theme.mantle};
-              --background-secondary-alt: ${theme.crust};
-              --background-modifier-border: ${theme.surface0};
-              --text-normal: ${theme.text};
-              --text-muted: ${theme.subtext0};
-              --text-accent: ${theme.mauve};
-              --text-accent-hover: ${theme.mauve};
-              --interactive-accent: ${theme.mauve};
-              --interactive-accent-hover: ${theme.mauve};
-              --tag-color: ${theme.blue};
+              --background-primary: ${colors.base};
+              --background-primary-alt: ${colors.mantle};
+              --background-secondary: ${colors.mantle};
+              --background-secondary-alt: ${colors.crust};
+              --background-modifier-border: ${colors.surface0};
+              --text-normal: ${colors.text};
+              --text-muted: ${colors.subtext0};
+              --text-accent: ${colors.mauve};
+              --text-accent-hover: ${accentHover};
+              --interactive-accent: ${colors.mauve};
+              --interactive-accent-hover: ${accentHover};
+              --tag-color: ${colors.blue};
             }
           '';
         }

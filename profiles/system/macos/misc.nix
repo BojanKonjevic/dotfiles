@@ -9,14 +9,19 @@
 
   homebrew.brews = [
     "anomalyco/tap/opencode"
-    "cliclick"
     "rmtrash"
   ];
   homebrew.casks = [
+    "google-chrome"
     "localsend"
     "qlmarkdown"
     "quicklook-video"
     "the-unarchiver"
     "readdle-spark"
   ];
+  homebrew.masApps = {
+    Keynote = 361285480;
+    Numbers = 361304891;
+    Pages = 361309726;
+  };
 }

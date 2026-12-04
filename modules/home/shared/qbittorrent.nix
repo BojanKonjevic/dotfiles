@@ -6,16 +6,6 @@
 }: let
   isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
 
-  # macOS uses ~/Library, Linux uses XDG-standard paths
-  themeDir =
-    if isDarwin
-    then "Library/Application Support"
-    else ".local/share";
-  configDir =
-    if isDarwin
-    then "Library/Preferences"
-    else ".config";
-
   src = pkgs.fetchzip {
     url = "https://github.com/catppuccin/qbittorrent/archive/refs/tags/v2.0.1.zip";
     hash = "sha256-JuD/4a+r+PLNqogVQl2yPhn5Q7R49Fm77QhXS9MCj+U=";
@@ -112,10 +102,12 @@ in {
     }))
   ];
 
-  home.file."${themeDir}/qBittorrent/themes/catppuccin-mocha-mauve.qbtheme".source = themePath;
+  home.file = lib.mkIf (!isDarwin) {
+    ".local/share/qBittorrent/themes/catppuccin-mocha-mauve.qbtheme".source = themePath;
+  };
 
-  home.activation.qbittorrentTheme = lib.hm.dag.entryAfter ["writeBoundary"] ''
-    _conf="$HOME/${configDir}/qBittorrent/qBittorrent.conf"
+  home.activation.qbittorrentTheme = lib.mkIf (!isDarwin) (lib.hm.dag.entryAfter ["writeBoundary"] ''
+    _conf="$HOME/.config/qBittorrent/qBittorrent.conf"
     _theme="${themePath}"
     _awk="${pkgs.gawk}/bin/awk"
     _sed="${pkgs.gnused}/bin/sed"
@@ -149,5 +141,12 @@ in {
 
     upsert 'General\CustomUIThemePath' "$_theme" "$_conf"
     upsert 'General\UseCustomUITheme'  'true'    "$_conf"
-  '';
+  '');
+
+  home.activation.qbittorrentDefaultTheme = lib.mkIf isDarwin (lib.hm.dag.entryAfter ["writeBoundary"] ''
+    conf="$HOME/Library/Preferences/qBittorrent/qBittorrent.conf"
+    if [ -f "$conf" ] && /usr/bin/grep -Eq '^General\\CustomUIThemePath=/nix/store/[^/]+-catppuccin-mocha-mauve\.qbtheme$' "$conf"; then
+      run /usr/bin/sed -i "" -e '/^General\\UseCustomUITheme=/d' -e '/^General\\CustomUIThemePath=/d' "$conf"
+    fi
+  '');
 }

@@ -1,21 +1,5 @@
 {
   "nodes": {
-    "acsandmann-tap": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1795314423,
-        "narHash": "sha256-tz3LEZPnrqqiZvTCqj7133rqQlJ+ubozLOCVOviFnrk=",
-        "owner": "acsandmann",
-        "repo": "homebrew-tap",
-        "rev": "8c070c3fc72f65e5d9ee02b24f3aad3c36566f16",
-        "type": "github"
-      },
-      "original": {
-        "owner": "acsandmann",
-        "repo": "homebrew-tap",
-        "type": "github"
-      }
-    },
     "agenix": {
       "inputs": {
         "nixpkgs": [
@@ -616,7 +600,6 @@
     },
     "root": {
       "inputs": {
-        "acsandmann-tap": "acsandmann-tap",
         "agenix": "agenix",
         "anomalyco-brew": "anomalyco-brew",
         "boring-notch-brew": "boring-notch-brew",

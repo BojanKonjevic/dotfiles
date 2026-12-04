@@ -1,6 +1,22 @@
 {
+  lib,
+  pkgs,
+  ...
+}: let
+  slateTorii = pkgs.runCommand "slate-torii-vesktop.css" {} ''
+    cat ${./slate-torii-vesktop.css} > "$out"
+    printf '\n#app-mount { background-image: linear-gradient(rgba(15, 17, 19, 0.80), rgba(15, 17, 19, 0.80)), url("data:image/png;base64,' >> "$out"
+    ${pkgs.coreutils}/bin/base64 -w 0 ${../macos/t3code/slate-torii.png} >> "$out"
+    printf '") !important; }\n' >> "$out"
+  '';
+in {
+  catppuccin.vesktop.enable = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin false;
+  home.file."Library/Application Support/vesktop/settings/quickCss.css".source =
+    lib.mkIf pkgs.stdenv.hostPlatform.isDarwin slateTorii;
+
   programs.vesktop = {
     enable = true;
+    package = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin null;
     settings = {
       discordBranch = "stable";
       minimizeToTray = false;
@@ -13,7 +29,7 @@
       autoUpdate = false;
       autoUpdateNotification = true;
       useQuickCss = true;
-      themeLinks = [
+      themeLinks = lib.optionals (!pkgs.stdenv.hostPlatform.isDarwin) [
         "https://catppuccin.github.io/discord/dist/catppuccin-mocha.theme.css"
       ];
       eagerPatches = false;

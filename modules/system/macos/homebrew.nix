@@ -1,6 +1,5 @@
 {
   userConfig,
-  inputs,
   lib,
   pkgs,
   config,
@@ -16,13 +15,6 @@ in {
     enable = true;
     user = userConfig.username;
     autoMigrate = true;
-    taps = {
-      "acsandmann/tap" = inputs.acsandmann-tap;
-    };
-    trust = {
-      taps = ["acsandmann/tap"];
-      formulae = ["acsandmann/tap/rift"];
-    };
   };
 
   # "zap" removes ALL user data for removed casks/formulae.

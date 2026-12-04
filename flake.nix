@@ -34,10 +34,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nix-homebrew.url = "github:zhaofengli/nix-homebrew";
-    acsandmann-tap = {
-      url = "github:acsandmann/homebrew-tap";
-      flake = false;
-    };
     boring-notch-brew = {
       url = "github:TheBoredTeam/homebrew-boring-notch";
       flake = false;

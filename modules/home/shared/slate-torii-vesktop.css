@@ -1,0 +1,88 @@
+/**
+ * @name Slate Torii
+ * @description Charcoal and dusty rose with a continuous torii backdrop.
+ */
+
+.theme-dark, .theme-darker, .theme-midnight {
+  --background-base-lowest: #141618;
+  --background-base-lower: #16181a;
+  --background-base-low: #17191b;
+  --background-primary: #17191b;
+  --background-secondary: #141618;
+  --background-tertiary: #141618;
+  --text-normal: #f0f2f5;
+  --text-strong: #f0f2f5;
+  --text-link: #cda69a;
+  --brand-500: #bc9287;
+  --brand-560: #a87e74;
+  --text-brand: #cda69a;
+}
+
+#app-mount {
+  background-color: #17191b;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+
+#app-mount :is(
+  [class*="app_"], [class*="appAsidePanelWrapper_"], [class*="bg_"],
+  [class*="layers_"], [class*="layer_"], [class*="base_"],
+  [class*="content_"], [class*="chat_"], [class*="chatContent_"],
+  [class*="messagesWrapper_"], [class*="sidebar_"], [class*="sidebarList_"],
+  [class*="guilds_"], [class*="tree_"], [class*="privateChannels_"],
+  [class*="membersWrap_"], [class*="members_"]
+) {
+  background-color: transparent;
+}
+
+#app-mount :is(
+  [class*="sidebarList_"] [class*="container_"]:has([aria-label="Channels"]),
+  [class*="privateChannels_"] [class*="scroller_"],
+  [class*="guilds_"] [class*="scroller_"],
+  [class*="messagesWrapper_"] [class*="scroller_"],
+  [class*="members_"] [class*="member_"],
+  [class*="chat_"] [class*="title_"]
+) {
+  background: transparent;
+}
+
+#app-mount :is(
+  [class*="membersWrap_"],
+  [class*="members_"],
+  [class*="membersWrap_"] [class*="scroller_"],
+  [class*="container_"]:has(> [class*="membersWrap_"], > [class*="members_"])
+) {
+  background: transparent !important;
+}
+
+#app-mount :is([class*="channelTextArea_"], [class*="panels_"]) {
+  background-color: rgba(29, 29, 32, 0.73);
+  border-color: rgba(188, 146, 135, 0.17);
+}
+
+#app-mount [class*="modeSelected_"] [class*="link_"] {
+  background-color: rgba(188, 146, 135, 0.22);
+  box-shadow: inset 2px 0 #bc9287;
+}
+
+#app-mount :is([class*="mention_"], [class*="mentioned_"]) {
+  background-color: rgba(188, 146, 135, 0.16);
+}
+
+#app-mount [class*="mentioned_"]::before {
+  background-color: #bc9287;
+}
+
+/* Friends and Active Now use a different layout from channel chat. */
+#app-mount :is(
+  [class*="container_"]:has(> [class*="tabBody_"]),
+  [class*="container_"]:has(+ [class*="tabBody_"]),
+  [class*="tabBody_"],
+  [class*="peopleColumn_"],
+  [class*="nowPlayingColumn_"],
+  [class*="nowPlayingColumn_"] [class*="container_"],
+  [class*="nowPlayingColumn_"] [class*="scroller_"]
+) {
+  background: transparent !important;
+}

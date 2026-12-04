@@ -19,7 +19,7 @@ in {
   homebrew.casks = ["raycast"];
 
   home-manager.users.${userConfig.username} = {lib, ...}: {
-    home.activation.disableSpotlightHotkey = lib.hm.dag.entryAfter ["writeBoundary"] ''
+    home.activation.disableSpotlightShortcuts = lib.hm.dag.entryAfter ["writeBoundary"] ''
       if [[ -z "''${DRY_RUN:-}" ]]; then
         (
           domain=com.apple.symbolichotkeys
@@ -29,13 +29,20 @@ in {
             /usr/bin/plutil -create xml1 "$prefs"
           fi
 
-          enabled=:AppleSymbolicHotKeys:64:enabled
-          if [[ "$(/usr/libexec/PlistBuddy -c "Print $enabled" "$prefs" 2>/dev/null)" != false ]]; then
-            /usr/libexec/PlistBuddy -c "Set $enabled false" "$prefs" 2>/dev/null ||
-              /usr/libexec/PlistBuddy -c "Add $enabled bool false" "$prefs"
+          changed=false
+          for id in 64 65; do
+            enabled=":AppleSymbolicHotKeys:$id:enabled"
+            if [[ "$(/usr/libexec/PlistBuddy -c "Print $enabled" "$prefs" 2>/dev/null)" != false ]]; then
+              /usr/libexec/PlistBuddy -c "Set $enabled false" "$prefs" 2>/dev/null ||
+                /usr/libexec/PlistBuddy -c "Add $enabled bool false" "$prefs"
+              changed=true
+            fi
+          done
+          if [[ "$changed" = true ]]; then
             hotkeys=$(/usr/bin/plutil -extract AppleSymbolicHotKeys xml1 -o - "$prefs")
             /usr/bin/defaults write "$domain" AppleSymbolicHotKeys "$hotkeys"
           fi
+          /usr/bin/defaults -currentHost write com.apple.Spotlight MenuItemHidden -bool true
         )
       fi
     '';

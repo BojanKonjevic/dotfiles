@@ -178,6 +178,13 @@
     };
   };
 
+  home-manager.users.${userConfig.username} = {lib, ...}: {
+    home.activation.showBatteryInMenuBar = lib.hm.dag.entryAfter ["writeBoundary"] ''
+      # Control Center stores menu bar placement per host.
+      run /usr/bin/defaults -currentHost write com.apple.controlcenter Battery -int 18
+    '';
+  };
+
   networking.applicationFirewall = {
     enable = true;
     allowSigned = true;

@@ -1,6 +1,6 @@
 # My dotfiles
 
-NixOS + nix-darwin + Home Manager configuration. Hyprland/Quickshell on Linux, Rift/Raycast on macOS. Built to feel clean, cohesive, and easy to reinstall from scratch.
+NixOS + nix-darwin + Home Manager configuration. Hyprland/Quickshell on Linux, native window management and Raycast on macOS. Built to feel clean, cohesive, and easy to reinstall from scratch.
 
 ---
 
@@ -58,7 +58,7 @@ All hosts under `hosts/` (except `template-nixos` and `template-macos`) are auto
 Currently defined hosts:
 
 - **desktop** — NixOS, Hyprland/Quickshell
-- **macbook** — macOS, Rift/Raycast (daily driver)
+- **macbook** (daily driver) uses native macOS window management and Raycast
 
 ---
 
@@ -83,9 +83,7 @@ Theming is **Catppuccin Mocha** everywhere — Hyprland, Neovim, ghostty, veskto
 
 ## the macbook (macOS)
 
-**Rift** is the tiling window manager — BSP layout, instant virtual workspaces (10 by default), gesture support, animations. Same keybindings as Hyprland (mod = ⌥, h/j/k/l for focus, Shift to move, numbers for workspaces).
-
-Global key-blocking (Cmd+Q/W/N/M/H reclaimed for Rift's own bindings) runs through **Karabiner-Elements**, configured declaratively via Nix rather than a hand-written daemon — per-app exceptions and blocked keys are just data in `modules/home/macos/karabiner.nix`. Rift's own synthetic key events bypass Karabiner's HID-level grabber, so its bindings keep working even for keys it blocks globally.
+Use native fullscreen and ⌘Tab to switch apps. **Karabiner-Elements** maps ⌥Q to close the current tab or window, ⌥⇧Q to quit the app, ⌥N to open a new window, and ⌥F to toggle fullscreen. The config also blocks selected Command shortcuts and defines app-specific mappings in `modules/home/macos/karabiner.nix`.
 
 **Raycast** replaces the Quickshell panels (launcher, clipboard, system controls) — its config is seeded on first launch via `home.activation`. Extension setup and hotkey configuration beyond that base config are done by hand, then the config is dumped back into the repo to persist. A native **mic status bar** agent shows mic state via SF Symbols in the menu bar, click to toggle.
 
